@@ -132,9 +132,9 @@ def offer_png(o):
     dark = Image.new("RGBA", (W, H), (0, 0, 0, 255)); dark.putalpha(g.resize((W, H))); im.alpha_composite(dark)
     txt = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(txt)
     lg = Image.open(os.path.join(ROOT, "assets/logo/CYRIL_Logo_white.png")).convert("RGBA")
-    lw = int(118 * K); lg = lg.resize((lw, int(lg.height * lw / lg.width)), Image.LANCZOS)
+    lw = int(230 * K); lg = lg.resize((lw, int(lg.height * lw / lg.width)), Image.LANCZOS)
     lg.putalpha(lg.getchannel("A").point(lambda v: int(v * 0.95)))
-    txt.alpha_composite(lg, (int((W - lw) / 2), int(1095 * K)))
+    txt.alpha_composite(lg, (int((W - lw) / 2), int(1036 * K)))
     spaced(d, W / 2, 1292 * K, o["title"], font(92, b"Light"), 10 * K, (255, 255, 255, 250))
     d.rectangle([W / 2 - 28 * K, 1326 * K, W / 2 + 28 * K, 1327.5 * K], fill=(255, 255, 255, 170))
     for i, line in enumerate(o.get("perks", [])):
