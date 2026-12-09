@@ -4,3 +4,5 @@ renders/
 node_modules/
 package*.json
 __pycache__/
+/private/
+/work_vo/

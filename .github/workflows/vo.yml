@@ -1,0 +1,52 @@
+name: 配音转化版
+
+# 前段原片（加密存放，用仓库 Secret CLIP_KEY 解密）+ 后段素材库镜头 + 英文配音字幕 + 优惠收尾
+on:
+  push:
+    paths: ["vo_plans/**", "scripts/vo_ad.py", "assets/vo/**", "assets/private/**", ".github/workflows/vo.yml"]
+  workflow_dispatch:
+    inputs:
+      plans:
+        description: "镜头表名，逗号分隔，all = 全部"
+        required: true
+        default: "all"
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: 安装 ffmpeg、Pillow、Playwright
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg > /dev/null
+          pip install -q pillow
+          npm install --silent --no-save playwright-core@1.47.2
+      - name: 渲染
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+          CLIP_KEY: ${{ secrets.CLIP_KEY }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.plans }}" != "all" ]; then
+            LIST=$(echo "${{ inputs.plans }}" | tr ',' ' ')
+          else
+            LIST=$(ls vo_plans/*.json | xargs -n1 basename | sed 's/\.json$//' | tr '\n' ' ')
+          fi
+          mkdir -p private
+          for P in $LIST; do
+            read MODEL ASSETS ENC <<< $(python3 -c "import json;p=json.load(open('vo_plans/$P.json'));print(p['model'],','.join(sorted({s['clip'] for s in p['segments']})),p['intro']['file'])")
+            echo "== $P：需要 $ASSETS"
+            printf '%s\n' "$CLIP_KEY" > private/key
+            openssl enc -d -aes-256-cbc -pbkdf2 -in "$ENC" -out private/intro.mp4 -pass file:private/key
+            node scripts/feishu_sync.cjs --out materials --model "$MODEL" --assets "$ASSETS"
+            python3 scripts/vo_ad.py "vo_plans/$P.json" --intro private/intro.mp4 --materials materials --out renders
+          done
+          rm -rf private
+          ls -la renders
+      - name: 上传成片（在本次运行页面底部的 Artifacts 下载）
+        uses: actions/upload-artifact@v4
+        with:
+          name: vo-renders-${{ github.run_number }}
+          path: renders/
+          retention-days: 30

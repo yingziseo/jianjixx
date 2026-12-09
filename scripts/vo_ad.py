@@ -1,0 +1,128 @@
+# 配音转化版：前段用一条原片（只截前 N 秒，干净不加字），后段换素材库镜头 + 英文配音 + 逐词高亮字幕 + 优惠收尾
+# 用法：python3 scripts/vo_ad.py vo_plans/X.json --intro <解密后的原片> [--materials materials] [--out renders] [--preview]
+import argparse, json, os, subprocess
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ap = argparse.ArgumentParser()
+ap.add_argument("plan"); ap.add_argument("--intro", required=True)
+ap.add_argument("--materials", default="materials"); ap.add_argument("--out", default="renders")
+ap.add_argument("--work", default="work_vo"); ap.add_argument("--preview", action="store_true", help="540x960 快速预览")
+A = ap.parse_args()
+P = json.load(open(A.plan)); NAME, MODEL = P["name"], P["model"]
+K = 0.5 if A.preview else 1.0
+W, H, FPS = int(1080 * K), int(1920 * K), 30
+WORK = os.path.join(A.work, NAME); os.makedirs(WORK, exist_ok=True); os.makedirs(A.out, exist_ok=True)
+FONT = os.path.join(ROOT, "assets/fonts/Inter-Variable.ttf")
+ENC = ["-c:v", "libx264", "-preset", "ultrafast" if A.preview else "medium", "-crf", "18", "-pix_fmt", "yuv420p",
+       "-r", str(FPS), "-video_track_timescale", "15360"]
+# 后段外拍镜头：轻度冷调，向前段棚拍的暗调靠拢
+GRADE = ("eq=contrast=1.08:brightness=-0.03:saturation=0.85,"
+         "curves=all='0/0.02 0.25/0.21 0.5/0.49 0.78/0.80 1/0.96',vignette=angle=PI/5")
+
+def run(cmd): subprocess.run(cmd, check=True)
+def font(sz, weight):
+    f = ImageFont.truetype(FONT, int(sz * K)); f.set_variation_by_name(weight); return f
+def spaced(d, x, y, text, f, track, fill):
+    ws = [d.textlength(c, font=f) for c in text]; x -= (sum(ws) + track * (len(text) - 1)) / 2
+    for c, w in zip(text, ws): d.text((x, y), c, font=f, fill=fill, anchor="ls"); x += w + track
+
+CUT = P["intro"]["cut"]
+durs = [s["dur"] for s in P["segments"]]
+TOTAL = CUT + sum(durs)
+
+# ---------- 1. 前段原片：低分辨率放大到 1080x1920（lanczos + 轻降噪 + 轻锐化），不加任何字 ----------
+segs = []
+o = os.path.join(WORK, "intro.mp4"); segs.append(o)
+run(["ffmpeg", "-v", "error", "-y", "-t", f"{CUT:.3f}", "-i", A.intro, "-an", "-vf",
+     f"fps={FPS},hqdn3d=1.5:1.5:3:3,scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{H},"
+     f"unsharp=5:5:0.6,format=yuv420p", *ENC, "-t", f"{CUT:.3f}", o])
+
+# ---------- 2. 后段镜头 ----------
+for i, s in enumerate(P["segments"]):
+    src = os.path.join(A.materials, MODEL, s["clip"]); o = os.path.join(WORK, f"seg{i:02d}.mp4"); segs.append(o)
+    run(["ffmpeg", "-v", "error", "-y", "-ss", str(s["start"]), "-t", f"{s['dur']:.3f}", "-i", src, "-an", "-vf",
+         f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps={FPS},{GRADE},format=yuv420p",
+         *ENC, "-t", f"{s['dur']:.3f}", o])
+    print(f"镜头 {i + 1}/{len(P['segments'])} {s['clip']} @{s['start']} +{s['dur']}s")
+lst = os.path.join(WORK, "list.txt"); open(lst, "w").write("".join(f"file '{os.path.abspath(x)}'\n" for x in segs))
+body = os.path.join(WORK, "body.mp4")
+run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", body])
+
+# ---------- 3. 字幕（逐词变黄）和优惠卡，都做成透明 PNG ----------
+V = P["vo"]; _vj = json.load(open(os.path.join(ROOT, V["words"]))); WD, LINES = _vj["words"], _vj["lines"]; T0 = CUT + V["delay"]
+SUB_Y = 1235          # 字幕基线（Reels 底部约 35% 会被按钮和文案挡住，字幕放在中下）
+def wrap(words, f, d, maxw):
+    rows, cur = [], []
+    for w in words:
+        if cur and d.textlength(" ".join(cur + [w]), font=f) > maxw: rows.append(cur); cur = []
+        cur.append(w)
+    rows.append(cur)
+    if len(rows) == 2 and len(rows[1]) == 1 and len(rows[0]) > 2: rows = [rows[0][:-1], rows[0][-1:] + rows[1]]   # 避免孤词
+    return rows
+def sub_png(words, hi, path):
+    im = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(im); f = font(66, b"ExtraBold")
+    rows = wrap(words, f, d, W - 170 * K); lh = 86 * K; y0 = SUB_Y * K - (len(rows) - 1) * lh
+    sp = d.textlength(" ", font=f); k = 0; glyphs = []
+    for r, row in enumerate(rows):
+        x = (W - d.textlength(" ".join(row), font=f)) / 2; y = y0 + r * lh
+        for w in row:
+            glyphs.append((x, y, w, k == hi)); x += d.textlength(w, font=f) + sp; k += 1
+    sh = Image.new("RGBA", (W, H), (0, 0, 0, 0)); ds = ImageDraw.Draw(sh)
+    for x, y, w, _ in glyphs: ds.text((x, y), w, font=f, fill=(0, 0, 0, 210), anchor="ls", stroke_width=int(7 * K), stroke_fill=(0, 0, 0, 210))
+    im.alpha_composite(sh.filter(ImageFilter.GaussianBlur(3 * K)))
+    for x, y, w, h in glyphs:
+        d.text((x, y), w, font=f, fill=(255, 214, 0, 255) if h else (255, 255, 255, 255), anchor="ls",
+               stroke_width=int(4 * K), stroke_fill=(0, 0, 0, 255))
+    im.save(path)
+overlays = []   # (png, start, end)
+for li, (a, b) in enumerate(V["lines"]):
+    words = LINES[li].rstrip(".").split()          # 用原句（带逗号），句末句号去掉
+    assert len(words) == b - a + 1, (LINES[li], b - a + 1)
+    # 句子用原文（带标点）
+    end_line = (WD[V["lines"][li + 1][0]]["s"] + T0) if li + 1 < len(V["lines"]) else TOTAL
+    for j in range(a, b + 1):
+        s = WD[j]["s"] + T0 if j > a else (WD[a]["s"] + T0 - 0.08)
+        e = (WD[j + 1]["s"] + T0) if j < b else end_line
+        p = os.path.join(WORK, f"sub_{li}_{j}.png"); sub_png(words, j - a, p); overlays.append((p, s, e))
+
+def offer_png(o):
+    im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    g = Image.new("L", (1, H))      # 顶部压暗，托住大字
+    for y in range(H): g.putpixel((0, y), int(170 * max(0, 1 - y / (1000 * K)) ** 1.4))
+    dark = Image.new("RGBA", (W, H), (0, 0, 0, 255)); dark.putalpha(g.resize((W, H))); im.alpha_composite(dark)
+    txt = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(txt)
+    spaced(d, W / 2, 330 * K, "LIMITED TIME", font(40, b"SemiBold"), 16 * K, (255, 255, 255, 240))
+    d.rectangle([W / 2 - 50 * K, 362 * K, W / 2 + 50 * K, 365 * K], fill=(255, 255, 255, 220))
+    spaced(d, W / 2, 590 * K, o["title"], font(210, b"Black"), -8 * K, (255, 255, 255, 255))
+    spaced(d, W / 2, 680 * K, o["sub"], font(46, b"Bold"), 8 * K, (255, 214, 0, 255))
+    spaced(d, W / 2, 760 * K, o["url"], font(34, b"Medium"), 10 * K, (255, 255, 255, 230))
+    sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    sh.putalpha(txt.getchannel("A").point(lambda a: a * 0.6).filter(ImageFilter.GaussianBlur(16 * K)))
+    im.alpha_composite(sh); im.alpha_composite(txt)
+    p = os.path.join(WORK, "offer.png"); im.save(p); return p
+ost = CUT + sum(durs[:[k for k, s in enumerate(P["segments"]) if s.get("offer")][0]])
+offer = offer_png(P["offer"])
+
+# ---------- 4. 叠加 ----------
+ins = ["-i", body, "-loop", "1", "-t", f"{TOTAL:.3f}", "-i", offer]
+fc = [f"[1:v]format=rgba,fade=in:st={ost + 0.15:.3f}:d=0.35:alpha=1[of]", f"[0:v][of]overlay=0:0:enable='gte(t,{ost:.3f})'[v0]"]
+for k, (p, s, e) in enumerate(overlays):
+    ins += ["-i", p]
+    fc.append(f"[v{k}][{k + 2}:v]overlay=0:0:enable='between(t,{s:.3f},{e - 0.001:.3f})'[v{k + 1}]")
+fc.append(f"[v{len(overlays)}]format=yuv420p[v]")
+vid = os.path.join(WORK, "video.mp4")
+run(["ffmpeg", "-v", "error", "-y", *ins, "-filter_complex", ";".join(fc), "-map", "[v]", *ENC, "-t", f"{TOTAL:.3f}", vid])
+
+# ---------- 5. 声音：配乐全程，配音进来前 0.4 秒压低；配音响度拉齐 ----------
+M = P["music"]; MUSIC = os.path.join(ROOT, "assets/music", M["file"]); dk = M["duck"]
+ramp = f"if(lt(t,{T0 - 0.4:.3f}),1,if(lt(t,{T0:.3f}),1-(1-{dk})*(t-{T0 - 0.4:.3f})/0.4,{dk}))"
+fca = (f"[1:a]aresample=48000,volume=-4dB,volume='{ramp}':eval=frame,afade=out:st={TOTAL - 1.2:.3f}:d=1.2[m];"
+       f"[2:a]aresample=48000,loudnorm=I=-15:TP=-1.5:LRA=7,adelay={int(T0 * 1000)}|{int(T0 * 1000)},apad[vo];"
+       f"[m][vo]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.89:level=false[a]")
+out = os.path.join(A.out, f"{NAME}{'_preview' if A.preview else ''}.mp4")
+run(["ffmpeg", "-v", "error", "-y", "-i", vid, "-ss", str(M["start"]), "-t", f"{TOTAL:.3f}", "-i", MUSIC,
+     "-i", os.path.join(ROOT, V["audio"]), "-filter_complex", fca, "-map", "0:v", "-map", "[a]",
+     "-c:v", "copy", "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", "-t", f"{TOTAL:.3f}", out])
+run(["ffmpeg", "-v", "error", "-y", "-ss", "0.1", "-i", out, "-frames:v", "1", os.path.join(A.out, f"{NAME}_cover.jpg")])
+print("完成", out, f"{TOTAL:.2f}s")
