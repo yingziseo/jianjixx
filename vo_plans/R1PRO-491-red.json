@@ -3,7 +3,8 @@
  "model": "R1-PRO",
  "intro": {
   "file": "assets/private/491.mp4.enc",
-  "cut": 13.0
+  "cut": 13.0,
+  "audio": "original"
  },
  "vo": {
   "audio": "assets/vo/R1PRO-491-red.mp3",

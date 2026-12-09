@@ -10,9 +10,10 @@
    1,
    2,
    3,
-   null,
    5,
-   6
+   null,
+   7,
+   null
   ]
  },
  "music": {
@@ -30,33 +31,42 @@
   {
    "clip": "R1Pro-1114-37.mp4",
    "start": 0.05,
-   "dur": 4.0
+   "dur": 3.6
   },
   {
-   "clip": "R1Pro-1114-25.mp4",
-   "start": 16.35,
-   "dur": 4.3
+   "clip": "R1Pro-1119-7.mp4",
+   "start": 0.05,
+   "dur": 3.3,
+   "speed": 0.45
   },
   {
-   "clip": "R1Pro-1119-5.mp4",
-   "start": 2.82,
-   "dur": 2.9
+   "clip": "R1Pro-1119-7.mp4",
+   "start": 3.42,
+   "dur": 2.9,
+   "speed": 0.45
   },
   {
-   "clip": "R1Pro-1114-38.mp4",
-   "start": 6.95,
-   "dur": 4.1
+   "clip": "R1Pro-1119-7.mp4",
+   "start": 4.82,
+   "dur": 3.2,
+   "speed": 0.45
   },
   {
-   "clip": "R1Pro-1114-7.mp4",
-   "start": 15.35,
-   "dur": 4.3,
-   "offer": true
+   "clip": "R1Pro-1119-7.mp4",
+   "start": 6.38,
+   "dur": 3.05,
+   "speed": 0.45
+  },
+  {
+   "clip": "R1Pro-1119-7.mp4",
+   "start": 7.85,
+   "dur": 3.9,
+   "speed": 0.45
   },
   {
    "clip": "R1Pro-1119-4.mp4",
    "start": 6.55,
-   "dur": 4.9,
+   "dur": 4.85,
    "offer": true
   }
  ],

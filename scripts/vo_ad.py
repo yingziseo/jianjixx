@@ -54,8 +54,11 @@ if CUT > 0: segs.append(o); run(["ffmpeg", "-v", "error", "-y", "-t", f"{CUT:.3f
 # ---------- 2. 后段镜头 ----------
 for i, s in enumerate(P["segments"]):
     src = os.path.join(A.materials, MODEL, s["clip"]); o = os.path.join(WORK, f"seg{i:02d}.mp4"); segs.append(o)
-    run(["ffmpeg", "-v", "error", "-y", "-ss", str(s["start"]), "-t", f"{s['dur']:.3f}", "-i", src, "-an", "-vf",
-         f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps={FPS},{GRADE},format=yuv420p",
+    sp = s.get("speed", 1.0)    # <1 = 慢镜头（静态展示镜头太短时放慢），补帧到 60 帧保证顺滑
+    slow = (f"setpts=PTS/{sp},minterpolate=fps={FPS}:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1," if not A.preview
+            else f"setpts=PTS/{sp},framerate=fps={FPS},") if sp < 1 else ""
+    run(["ffmpeg", "-v", "error", "-y", "-ss", str(s["start"]), "-t", f"{s['dur'] * sp + 0.03:.3f}", "-i", src, "-an", "-vf",
+         f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},{slow}fps={FPS},{GRADE},format=yuv420p",
          *ENC, "-t", f"{s['dur']:.3f}", o])
     print(f"   素材规格 {spec(src)}")
     print(f"镜头 {i + 1}/{len(P['segments'])} {s['clip']} @{s['start']} +{s['dur']}s")
@@ -154,16 +157,23 @@ run(["ffmpeg", "-v", "error", "-y", *ins, "-filter_complex", ";".join(fc), "-map
 # ---------- 5. 声音：配乐全程且很淡，配音进来前 0.4 秒再压低；配音响度拉齐 ----------
 # 配乐先统一到 -14 LUFS；level=配音前（含前段原片）的音量倍数，duck=配音下的音量倍数；都要淡，别抢配音
 M = P["music"]; MUSIC = os.path.join(ROOT, "assets/music", M["file"]); dk = M["duck"]; lv = M.get("level", 1.0)
+NAT = CUT > 0 and P["intro"].get("audio") == "original"   # 前段用原片原声，不叠配乐
 ramp = f"if(lt(t,{T0 - 0.4:.3f}),{lv},if(lt(t,{T0:.3f}),{lv}-({lv}-{dk})*(t-{T0 - 0.4:.3f})/0.4,{dk}))"
-fca = (f"[1:a]aresample=48000,loudnorm=I=-14:TP=-2,volume='{ramp}':eval=frame,afade=out:st={TOTAL - 1.2:.3f}:d=1.2[m];"
-       f"[2:a]aresample=48000,loudnorm=I=-15:TP=-1.5:LRA=7,asplit={len(V['lines'])}{''.join(f'[r{i}]' for i in range(len(V['lines'])))};"
+NL = len(V["lines"])
+fca = (f"[1:a]aresample=48000,loudnorm=I=-14:TP=-2,volume='{ramp}':eval=frame,afade=out:st={TOTAL - 1.2:.3f}:d=1.2"
+       + (f",afade=in:st={CUT - XF:.3f}:d=0.8" if NAT else "") + "[m];"
+       f"[2:a]aresample=48000,loudnorm=I=-15:TP=-1.5:LRA=7,asplit={NL}{''.join(f'[r{i}]' for i in range(NL))};"
        + "".join(f"[r{i}]atrim={max(0, WD[a]['s'] - 0.08):.3f}:{WD[b]['e'] + 0.15:.3f},asetpts=PTS-STARTPTS,"
                  f"adelay={int((max(0, WD[a]['s'] - 0.08) + SHIFT[i]) * 1000)}:all=1[l{i}];" for i, (a, b) in enumerate(V["lines"]))
-       + f"{''.join(f'[l{i}]' for i in range(len(V['lines'])))}amix=inputs={len(V['lines'])}:duration=longest:normalize=0,apad[vo];"
-       f"[m][vo]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.89:level=false[a]")
+       + f"{''.join(f'[l{i}]' for i in range(NL))}amix=inputs={NL}:duration=longest:normalize=0,apad[vo];")
+mix = ["[m]", "[vo]"]
+if NAT:   # 原声：响度拉到 -16 LUFS，叠化处淡出
+    fca += (f"[3:a]atrim=0:{CUT:.3f},asetpts=PTS-STARTPTS,aresample=48000,loudnorm=I=-16:TP=-1.5,"
+            f"afade=out:st={CUT - XF - 0.2:.3f}:d={XF + 0.2:.3f},apad[n];"); mix.append("[n]")
+fca += f"{''.join(mix)}amix=inputs={len(mix)}:duration=first:normalize=0,alimiter=limit=0.89:level=false[a]"
 out = os.path.join(A.out, f"{NAME}{'_preview' if A.preview else ''}.mp4")
 run(["ffmpeg", "-v", "error", "-y", "-i", vid, "-ss", str(M["start"]), "-t", f"{TOTAL:.3f}", "-i", MUSIC,
-     "-i", os.path.join(ROOT, V["audio"]), "-filter_complex", fca, "-map", "0:v", "-map", "[a]",
+     "-i", os.path.join(ROOT, V["audio"]), *(["-i", A.intro] if NAT else []), "-filter_complex", fca, "-map", "0:v", "-map", "[a]",
      "-c:v", "copy", "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", "-t", f"{TOTAL:.3f}", out])
 run(["ffmpeg", "-v", "error", "-y", "-ss", "0.1", "-i", out, "-frames:v", "1", os.path.join(A.out, f"{NAME}_cover.jpg")])
 print("完成", out, f"{TOTAL:.2f}s")
