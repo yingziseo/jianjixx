@@ -5,7 +5,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ap = argparse.ArgumentParser()
-ap.add_argument("plan"); ap.add_argument("--intro", required=True)
+ap.add_argument("plan"); ap.add_argument("--intro", default="")
 ap.add_argument("--materials", default="materials"); ap.add_argument("--out", default="renders")
 ap.add_argument("--work", default="work_vo"); ap.add_argument("--preview", action="store_true", help="540x960 快速预览")
 A = ap.parse_args()
@@ -27,14 +27,14 @@ def spaced(d, x, y, text, f, track, fill):
     ws = [d.textlength(c, font=f) for c in text]; x -= (sum(ws) + track * (len(text) - 1)) / 2
     for c, w in zip(text, ws): d.text((x, y), c, font=f, fill=fill, anchor="ls"); x += w + track
 
-CUT = P["intro"]["cut"]
+CUT = P["intro"]["cut"] if P.get("intro") else 0.0
 durs = [s["dur"] for s in P["segments"]]
 TOTAL = CUT + sum(durs)
 
 # ---------- 1. 前段原片：低分辨率放大到 1080x1920（lanczos + 轻降噪 + 轻锐化），不加任何字 ----------
 segs = []
-o = os.path.join(WORK, "intro.mp4"); segs.append(o)
-run(["ffmpeg", "-v", "error", "-y", "-t", f"{CUT:.3f}", "-i", A.intro, "-an", "-vf",
+o = os.path.join(WORK, "intro.mp4")
+if CUT > 0: segs.append(o); run(["ffmpeg", "-v", "error", "-y", "-t", f"{CUT:.3f}", "-i", A.intro, "-an", "-vf",
      f"fps={FPS},hqdn3d=1.5:1.5:3:3,scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{H},"
      f"unsharp=5:5:0.6,format=yuv420p", *ENC, "-t", f"{CUT:.3f}", o])
 
@@ -50,7 +50,11 @@ body = os.path.join(WORK, "body.mp4")
 run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", body])
 
 # ---------- 3. 字幕（逐词变黄）和优惠卡，都做成透明 PNG ----------
-V = P["vo"]; _vj = json.load(open(os.path.join(ROOT, V["words"]))); WD, LINES = _vj["words"], _vj["lines"]; T0 = CUT + V["delay"]
+V = P["vo"]; _vj = json.load(open(os.path.join(ROOT, V["words"]))); WD, LINES = _vj["words"], _vj["lines"]
+_c = [0]
+for _l in LINES: _c.append(_c[-1] + len(_l.split()))
+assert _c[-1] == len(WD), "配音逐词数和台词对不上"
+V.setdefault("lines", [[_c[i], _c[i + 1] - 1] for i in range(len(LINES))]); T0 = CUT + V["delay"]
 SUB_Y = 1235          # 字幕基线（Reels 底部约 35% 会被按钮和文案挡住，字幕放在中下）
 def wrap(words, f, d, maxw):
     rows, cur = [], []
@@ -89,7 +93,7 @@ for li, (a, b) in enumerate(V["lines"]):
 def offer_png(o):
     im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     g = Image.new("L", (1, H))      # 顶部压暗，托住大字
-    for y in range(H): g.putpixel((0, y), int(170 * max(0, 1 - y / (1000 * K)) ** 1.4))
+    for y in range(H): g.putpixel((0, y), int(205 * max(0, 1 - y / (1050 * K)) ** 1.3))
     dark = Image.new("RGBA", (W, H), (0, 0, 0, 255)); dark.putalpha(g.resize((W, H))); im.alpha_composite(dark)
     txt = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(txt)
     spaced(d, W / 2, 330 * K, "LIMITED TIME", font(40, b"SemiBold"), 16 * K, (255, 255, 255, 240))

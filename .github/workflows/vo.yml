@@ -35,12 +35,16 @@ jobs:
           fi
           mkdir -p private
           for P in $LIST; do
-            read MODEL ASSETS ENC <<< $(python3 -c "import json;p=json.load(open('vo_plans/$P.json'));print(p['model'],','.join(sorted({s['clip'] for s in p['segments']})),p['intro']['file'])")
+            read MODEL ASSETS ENC <<< $(python3 -c "import json;p=json.load(open('vo_plans/$P.json'));print(p['model'],','.join(sorted({s['clip'] for s in p['segments']})),(p.get('intro') or {}).get('file','-'))")
             echo "== $P：需要 $ASSETS"
-            printf '%s\n' "$CLIP_KEY" > private/key
-            openssl enc -d -aes-256-cbc -pbkdf2 -in "$ENC" -out private/intro.mp4 -pass file:private/key
+            INTRO=""
+            if [ "$ENC" != "-" ]; then
+              printf '%s\n' "$CLIP_KEY" > private/key
+              openssl enc -d -aes-256-cbc -pbkdf2 -in "$ENC" -out private/intro.mp4 -pass file:private/key
+              INTRO="--intro private/intro.mp4"
+            fi
             node scripts/feishu_sync.cjs --out materials --model "$MODEL" --assets "$ASSETS"
-            python3 scripts/vo_ad.py "vo_plans/$P.json" --intro private/intro.mp4 --materials materials --out renders
+            python3 scripts/vo_ad.py "vo_plans/$P.json" $INTRO --materials materials --out renders
           done
           rm -rf private
           ls -la renders

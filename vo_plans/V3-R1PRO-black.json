@@ -1,0 +1,58 @@
+{
+ "name": "CYRIL-V3-R1PRO-black-9x16",
+ "model": "R1-PRO",
+ "vo": {
+  "audio": "assets/vo/V3-R1PRO-black.mp3",
+  "words": "assets/vo/V3-R1PRO-black.json",
+  "delay": 0.4
+ },
+ "music": {
+  "file": "Mixkit_Daredevil.mp3",
+  "start": 15.51,
+  "duck": 0.22
+ },
+ "segments": [
+  {
+   "clip": "R1Pro-1114-28.mp4",
+   "start": 4.0,
+   "dur": 2.5
+  },
+  {
+   "clip": "R1Pro-1114-3.mp4",
+   "start": 11.0,
+   "dur": 2.6
+  },
+  {
+   "clip": "R1Pro-1114-30.mp4",
+   "start": 2.0,
+   "dur": 1.5
+  },
+  {
+   "clip": "R1Pro-1114-28.mp4",
+   "start": 0.0,
+   "dur": 1.45
+  },
+  {
+   "clip": "R1Pro-1114-29.mp4",
+   "start": 8.0,
+   "dur": 2.25
+  },
+  {
+   "clip": "R1Pro-1114-28.mp4",
+   "start": 11.0,
+   "dur": 3.8,
+   "offer": true
+  },
+  {
+   "clip": "R1Pro-1114-30.mp4",
+   "start": 10.5,
+   "dur": 3.5,
+   "offer": true
+  }
+ ],
+ "offer": {
+  "title": "20% OFF",
+  "sub": "FREE U.S. SHIPPING",
+  "url": "CYRILHELMETS.COM"
+ }
+}

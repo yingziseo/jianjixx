@@ -88,6 +88,7 @@ assets/           背景音乐（Mixkit Daredevil，124 BPM）、白色 Logo
 
 2026-12-09 新增：前段用一条好原片（只截前 N 秒，干净不加字），后段换素材库镜头 + 英文配音 + 逐词高亮字幕 + 20% OFF 收尾，给 Meta 投流做转化。
 - 第一条：`vo_plans/R1PRO-491-red.json`，491 工厂原片前 13 秒 + 红色 R1-PRO（1114-16/27/40）共 25 秒
+- 第二批（12-09）：`vo_plans/V1~V5`，纯素材库镜头（不带原片前段），白 / 黑白彩绘 / 亮黑 / 红 / 多配色 5 个角度，17–18 秒，台词在 `vo_scripts/`
 - 原片不在飞书库，**加密**存在 `assets/private/*.enc`（仓库是公开的），云端用 Secret `CLIP_KEY` 解密；密钥本地在 `本地剪辑素材/工具/clip_key.txt`（600）
 - 配音：`scripts/tts_vo.py`（edge-tts 免费，en-US-AndrewNeural，+12%），输出 mp3 + 逐词时间 json 放 `assets/vo/`
 - 本机快速预览：`python3 scripts/vo_ad.py <镜头表> --intro <原片> --materials <目录> --preview`（540×960，约 30 秒）
