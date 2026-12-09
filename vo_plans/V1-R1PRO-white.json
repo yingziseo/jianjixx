@@ -4,7 +4,16 @@
  "vo": {
   "audio": "assets/vo/V1-R1PRO-white.mp3",
   "words": "assets/vo/V1-R1PRO-white.json",
-  "delay": 0.4
+  "delay": 0.4,
+  "line_seg": [
+   0,
+   1,
+   2,
+   3,
+   null,
+   5,
+   6
+  ]
  },
  "music": {
   "file": "Mixkit_125_Rock.mp3",
@@ -14,40 +23,40 @@
  },
  "segments": [
   {
-   "clip": "R1Pro-1119-4.mp4",
-   "start": 4.7,
-   "dur": 3.2
+   "clip": "R1Pro-1114-8.mp4",
+   "start": 0.05,
+   "dur": 3.5
   },
   {
    "clip": "R1Pro-1114-37.mp4",
-   "start": 0.0,
-   "dur": 2.6
+   "start": 0.05,
+   "dur": 4.0
   },
   {
-   "clip": "R1Pro-1119-7.mp4",
-   "start": 3.0,
-   "dur": 2.3
+   "clip": "R1Pro-1114-25.mp4",
+   "start": 16.35,
+   "dur": 4.3
+  },
+  {
+   "clip": "R1Pro-1119-5.mp4",
+   "start": 2.82,
+   "dur": 2.9
   },
   {
    "clip": "R1Pro-1114-38.mp4",
-   "start": 2.0,
-   "dur": 1.6
+   "start": 6.95,
+   "dur": 4.1
   },
   {
-   "clip": "R1Pro-1119-5.mp4",
-   "start": 3.0,
-   "dur": 1.6
-  },
-  {
-   "clip": "R1Pro-1119-5.mp4",
-   "start": 11.0,
-   "dur": 3.4,
+   "clip": "R1Pro-1114-7.mp4",
+   "start": 15.35,
+   "dur": 4.3,
    "offer": true
   },
   {
    "clip": "R1Pro-1119-4.mp4",
-   "start": 7.9,
-   "dur": 3.5,
+   "start": 6.55,
+   "dur": 4.9,
    "offer": true
   }
  ],
@@ -55,5 +64,6 @@
   "title": "20% OFF",
   "sub": "FREE U.S. SHIPPING",
   "url": "CYRILHELMETS.COM"
- }
+ },
+ "xfade": 0.5
 }

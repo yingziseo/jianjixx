@@ -34,6 +34,14 @@
     22,
     24
    ]
+  ],
+  "line_seg": [
+   0,
+   1,
+   2,
+   null,
+   3,
+   null
   ]
  },
  "music": {
@@ -46,26 +54,21 @@
   {
    "clip": "R1Pro-1114-16.mp4",
    "start": 7.0,
-   "dur": 2.2
+   "dur": 3.3
   },
   {
    "clip": "R1Pro-1114-27.mp4",
-   "start": 3.0,
-   "dur": 1.9
+   "start": 0.05,
+   "dur": 3.3
   },
   {
    "clip": "R1Pro-1114-40.mp4",
-   "start": 2.5,
-   "dur": 1.9
-  },
-  {
-   "clip": "R1Pro-1114-27.mp4",
-   "start": 12.3,
-   "dur": 1.5
+   "start": 10.25,
+   "dur": 3.35
   },
   {
    "clip": "R1Pro-1114-40.mp4",
-   "start": 10.0,
+   "start": 13.72,
    "dur": 4.5,
    "offer": true
   }
@@ -74,5 +77,6 @@
   "title": "20% OFF",
   "sub": "FREE U.S. SHIPPING",
   "url": "CYRILHELMETS.COM"
- }
+ },
+ "xfade": 0.5
 }

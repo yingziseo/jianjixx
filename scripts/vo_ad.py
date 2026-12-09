@@ -32,7 +32,12 @@ def spaced(d, x, y, text, f, track, fill):
 
 CUT = P["intro"]["cut"] if P.get("intro") else 0.0
 durs = [s["dur"] for s in P["segments"]]
-TOTAL = CUT + sum(durs)
+XF = P.get("xfade", 0.5)          # 镜头之间柔和叠化的秒数（禁止硬切）
+_all = ([CUT] if CUT > 0 else []) + durs
+STARTS = [0.0]
+for d in _all[:-1]: STARTS.append(STARTS[-1] + d - XF)
+TOTAL = STARTS[-1] + _all[-1]
+SEG_ST = STARTS[1:] if CUT > 0 else STARTS        # 素材镜头在成片里的起点
 
 # ---------- 1. 前段原片：低分辨率放大到 1080x1920（lanczos + 轻降噪 + 轻锐化），不加任何字 ----------
 segs = []
@@ -54,9 +59,12 @@ for i, s in enumerate(P["segments"]):
          *ENC, "-t", f"{s['dur']:.3f}", o])
     print(f"   素材规格 {spec(src)}")
     print(f"镜头 {i + 1}/{len(P['segments'])} {s['clip']} @{s['start']} +{s['dur']}s")
-lst = os.path.join(WORK, "list.txt"); open(lst, "w").write("".join(f"file '{os.path.abspath(x)}'\n" for x in segs))
 body = os.path.join(WORK, "body.mp4")
-run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", body])
+_in = sum([["-i", x] for x in segs], []); _fc = []; _prev = "[0:v]"
+for k in range(1, len(segs)):
+    _fc.append(f"{_prev}[{k}:v]xfade=transition=fade:duration={XF}:offset={STARTS[k]:.3f}[x{k}]"); _prev = f"[x{k}]"
+_fc.append(f"{_prev}format=yuv420p[v]")
+run(["ffmpeg", "-v", "error", "-y", *_in, "-filter_complex", ";".join(_fc), "-map", "[v]", *ENC, "-t", f"{TOTAL:.3f}", body])
 
 # ---------- 3. 字幕（逐词变黄）和优惠卡，都做成透明 PNG ----------
 V = P["vo"]; _vj = json.load(open(os.path.join(ROOT, V["words"]))); WD, LINES = _vj["words"], _vj["lines"]
@@ -64,6 +72,19 @@ _c = [0]
 for _l in LINES: _c.append(_c[-1] + len(_l.split()))
 assert _c[-1] == len(WD), "配音逐词数和台词对不上"
 V.setdefault("lines", [[_c[i], _c[i + 1] - 1] for i in range(len(LINES))]); T0 = CUT + V["delay"]
+# 配音跟着画面走：line_seg[i] = 第 i 句对应的镜头序号（null = 紧接上一句）。没有 line_seg 就整段连续从 T0 开始
+SHIFT = []; _pe = None
+for li, (a, b) in enumerate(V["lines"]):
+    ls = V.get("line_seg"); os_ = WD[a]["s"]
+    if not ls: ds = os_ + T0
+    elif ls[li] is None: ds = _pe + 0.2
+    else: ds = max(SEG_ST[ls[li]] + XF + 0.15, (_pe + 0.25) if _pe is not None else 0)
+    SHIFT.append(ds - os_); _pe = WD[b]["e"] + ds - os_
+assert _pe < TOTAL - 0.3, f"配音超出成片：{_pe:.2f} > {TOTAL:.2f}"
+WS = [None] * len(WD)
+for li, (a, b) in enumerate(V["lines"]):
+    for j in range(a, b + 1): WS[j] = {"s": WD[j]["s"] + SHIFT[li], "e": WD[j]["e"] + SHIFT[li]}
+T0 = WS[0]["s"]      # 配乐在第一句配音前压低
 SUB_Y = 1235          # 字幕基线（Reels 底部约 35% 会被按钮和文案挡住，字幕放在中下）
 def wrap(words, f, d, maxw):
     rows, cur = [], []
@@ -93,10 +114,11 @@ for li, (a, b) in enumerate(V["lines"]):
     words = LINES[li].rstrip(".").split()          # 用原句（带逗号），句末句号去掉
     assert len(words) == b - a + 1, (LINES[li], b - a + 1)
     # 句子用原文（带标点）
-    end_line = (WD[V["lines"][li + 1][0]]["s"] + T0) if li + 1 < len(V["lines"]) else TOTAL
+    nxt = WS[V["lines"][li + 1][0]]["s"] if li + 1 < len(V["lines"]) else TOTAL
+    end_line = min(nxt, WS[b]["e"] + 0.8)
     for j in range(a, b + 1):
-        s = WD[j]["s"] + T0 if j > a else (WD[a]["s"] + T0 - 0.08)
-        e = (WD[j + 1]["s"] + T0) if j < b else end_line
+        s = WS[j]["s"] if j > a else (WS[a]["s"] - 0.08)
+        e = WS[j + 1]["s"] if j < b else end_line
         p = os.path.join(WORK, f"sub_{li}_{j}.png"); sub_png(words, j - a, p); overlays.append((p, s, e))
 
 def offer_png(o):
@@ -116,7 +138,7 @@ def offer_png(o):
     sh.putalpha(txt.getchannel("A").point(lambda a: a * 0.6).filter(ImageFilter.GaussianBlur(16 * K)))
     im.alpha_composite(sh); im.alpha_composite(txt)
     p = os.path.join(WORK, "offer.png"); im.save(p); return p
-ost = CUT + sum(durs[:[k for k, s in enumerate(P["segments"]) if s.get("offer")][0]])
+ost = SEG_ST[[k for k, s in enumerate(P["segments"]) if s.get("offer")][0]] + XF / 2
 offer = offer_png(P["offer"])
 
 # ---------- 4. 叠加 ----------
@@ -134,7 +156,10 @@ run(["ffmpeg", "-v", "error", "-y", *ins, "-filter_complex", ";".join(fc), "-map
 M = P["music"]; MUSIC = os.path.join(ROOT, "assets/music", M["file"]); dk = M["duck"]; lv = M.get("level", 1.0)
 ramp = f"if(lt(t,{T0 - 0.4:.3f}),{lv},if(lt(t,{T0:.3f}),{lv}-({lv}-{dk})*(t-{T0 - 0.4:.3f})/0.4,{dk}))"
 fca = (f"[1:a]aresample=48000,loudnorm=I=-14:TP=-2,volume='{ramp}':eval=frame,afade=out:st={TOTAL - 1.2:.3f}:d=1.2[m];"
-       f"[2:a]aresample=48000,loudnorm=I=-15:TP=-1.5:LRA=7,adelay={int(T0 * 1000)}|{int(T0 * 1000)},apad[vo];"
+       f"[2:a]aresample=48000,loudnorm=I=-15:TP=-1.5:LRA=7,asplit={len(V['lines'])}{''.join(f'[r{i}]' for i in range(len(V['lines'])))};"
+       + "".join(f"[r{i}]atrim={max(0, WD[a]['s'] - 0.08):.3f}:{WD[b]['e'] + 0.15:.3f},asetpts=PTS-STARTPTS,"
+                 f"adelay={int((max(0, WD[a]['s'] - 0.08) + SHIFT[i]) * 1000)}:all=1[l{i}];" for i, (a, b) in enumerate(V["lines"]))
+       + f"{''.join(f'[l{i}]' for i in range(len(V['lines'])))}amix=inputs={len(V['lines'])}:duration=longest:normalize=0,apad[vo];"
        f"[m][vo]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.89:level=false[a]")
 out = os.path.join(A.out, f"{NAME}{'_preview' if A.preview else ''}.mp4")
 run(["ffmpeg", "-v", "error", "-y", "-i", vid, "-ss", str(M["start"]), "-t", f"{TOTAL:.3f}", "-i", MUSIC,
