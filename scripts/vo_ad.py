@@ -138,7 +138,7 @@ def offer_png(o):
     spaced(d, W / 2, 1292 * K, o["title"], font(92, b"Light"), 10 * K, (255, 255, 255, 250))
     d.rectangle([W / 2 - 28 * K, 1326 * K, W / 2 + 28 * K, 1327.5 * K], fill=(255, 255, 255, 170))
     for i, line in enumerate(o.get("perks", [])):
-        spaced(d, W / 2, (1378 + i * 42) * K, line, font(24, b"Regular"), 6 * K, (255, 255, 255, 225))
+        spaced(d, W / 2, (1384 + i * 48) * K, line, font(29, b"Regular"), 6 * K, (255, 255, 255, 225))
     sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     sh.putalpha(txt.getchannel("A").point(lambda v: v * 0.35).filter(ImageFilter.GaussianBlur(10 * K)))
     im.alpha_composite(sh); im.alpha_composite(txt)
