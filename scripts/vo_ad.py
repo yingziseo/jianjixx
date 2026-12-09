@@ -125,28 +125,31 @@ for li, (a, b) in enumerate(V["lines"]):
         p = os.path.join(WORK, f"sub_{li}_{j}.png"); sub_png(words, j - a, p); overlays.append((p, s, e))
 
 def offer_png(o):
+    """优惠卡：奢侈品式极简——放在下三分之一，小 logo + 细体 20% OFF + 细线 + 小字权益，底部轻微压暗，不挡头盔"""
     im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    g = Image.new("L", (1, H))      # 顶部压暗，托住大字
-    for y in range(H): g.putpixel((0, y), int(205 * max(0, 1 - y / (1050 * K)) ** 1.3))
+    g = Image.new("L", (1, H))      # 只在下半部轻轻压暗，托住小字
+    for y in range(H): g.putpixel((0, y), int(150 * min(1, max(0, (y - 860 * K) / (560 * K))) ** 1.6))
     dark = Image.new("RGBA", (W, H), (0, 0, 0, 255)); dark.putalpha(g.resize((W, H))); im.alpha_composite(dark)
     txt = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(txt)
-    lg = Image.open(os.path.join(ROOT, "assets/logo/CYRIL_Logo_white.png")).convert("RGBA")   # 白色 logo，透明底
-    lw = int(250 * K); lg = lg.resize((lw, int(lg.height * lw / lg.width)), Image.LANCZOS)
-    lg.putalpha(lg.getchannel("A").point(lambda a: int(a * 0.92)))
-    txt.alpha_composite(lg, (int((W - lw) / 2), int(365 * K) - lg.height))
-    spaced(d, W / 2, 590 * K, o["title"], font(210, b"Black"), -8 * K, (255, 255, 255, 255))
-    spaced(d, W / 2, 680 * K, o["sub"], font(46, b"Bold"), 8 * K, (255, 214, 0, 255))
-    spaced(d, W / 2, 760 * K, o["url"], font(34, b"Medium"), 10 * K, (255, 255, 255, 230))
+    lg = Image.open(os.path.join(ROOT, "assets/logo/CYRIL_Logo_white.png")).convert("RGBA")
+    lw = int(118 * K); lg = lg.resize((lw, int(lg.height * lw / lg.width)), Image.LANCZOS)
+    lg.putalpha(lg.getchannel("A").point(lambda v: int(v * 0.95)))
+    txt.alpha_composite(lg, (int((W - lw) / 2), int(1095 * K)))
+    spaced(d, W / 2, 1292 * K, o["title"], font(92, b"Light"), 10 * K, (255, 255, 255, 250))
+    d.rectangle([W / 2 - 28 * K, 1326 * K, W / 2 + 28 * K, 1327.5 * K], fill=(255, 255, 255, 170))
+    for i, line in enumerate(o.get("perks", [])):
+        spaced(d, W / 2, (1378 + i * 42) * K, line, font(24, b"Regular"), 6 * K, (255, 255, 255, 225))
     sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    sh.putalpha(txt.getchannel("A").point(lambda a: a * 0.6).filter(ImageFilter.GaussianBlur(16 * K)))
+    sh.putalpha(txt.getchannel("A").point(lambda v: v * 0.35).filter(ImageFilter.GaussianBlur(10 * K)))
     im.alpha_composite(sh); im.alpha_composite(txt)
     p = os.path.join(WORK, "offer.png"); im.save(p); return p
 ost = SEG_ST[[k for k, s in enumerate(P["segments"]) if s.get("offer")][0]] + XF / 2
 offer = offer_png(P["offer"])
+overlays = [(p_, s_, min(e_, ost)) for p_, s_, e_ in overlays if s_ < ost - 0.05]   # 优惠卡出现后不再叠字幕（配音照常）
 
 # ---------- 4. 叠加 ----------
 ins = ["-i", body, "-loop", "1", "-t", f"{TOTAL:.3f}", "-i", offer]
-fc = [f"[1:v]format=rgba,fade=in:st={ost + 0.15:.3f}:d=0.35:alpha=1[of]", f"[0:v][of]overlay=0:0:enable='gte(t,{ost:.3f})'[v0]"]
+fc = [f"[1:v]format=rgba,fade=in:st={ost:.3f}:d=0.7:alpha=1[of]", f"[0:v][of]overlay=0:0:enable='gte(t,{ost:.3f})'[v0]"]
 for k, (p, s, e) in enumerate(overlays):
     ins += ["-i", p]
     fc.append(f"[v{k}][{k + 2}:v]overlay=0:0:enable='between(t,{s:.3f},{e - 0.001:.3f})'[v{k + 1}]")

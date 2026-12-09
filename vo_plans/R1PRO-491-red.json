@@ -53,14 +53,9 @@
  },
  "segments": [
   {
-   "clip": "R1Pro-1114-16.mp4",
-   "start": 7.0,
-   "dur": 3.3
-  },
-  {
    "clip": "R1Pro-1114-27.mp4",
    "start": 0.05,
-   "dur": 3.3
+   "dur": 3.4
   },
   {
    "clip": "R1Pro-1114-40.mp4",
@@ -70,14 +65,21 @@
   {
    "clip": "R1Pro-1114-40.mp4",
    "start": 13.72,
-   "dur": 4.5,
+   "dur": 3.6
+  },
+  {
+   "clip": "R1Pro-1114-16.mp4",
+   "start": 8.05,
+   "dur": 4.2,
    "offer": true
   }
  ],
  "offer": {
   "title": "20% OFF",
-  "sub": "FREE U.S. SHIPPING",
-  "url": "CYRILHELMETS.COM"
+  "perks": [
+   "BONUS DARK VISOR  ·  FREE U.S. SHIPPING",
+   "15-DAY EXCHANGES"
+  ]
  },
  "xfade": 0.5
 }

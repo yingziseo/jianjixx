@@ -72,8 +72,10 @@
  ],
  "offer": {
   "title": "20% OFF",
-  "sub": "FREE U.S. SHIPPING",
-  "url": "CYRILHELMETS.COM"
+  "perks": [
+   "BONUS DARK VISOR  ·  FREE U.S. SHIPPING",
+   "15-DAY EXCHANGES"
+  ]
  },
  "xfade": 0.5
 }
