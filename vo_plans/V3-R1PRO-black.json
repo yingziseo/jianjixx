@@ -13,39 +13,39 @@
  },
  "segments": [
   {
-   "clip": "R1Pro-1114-28.mp4",
-   "start": 4.0,
-   "dur": 2.5
+   "clip": "R1Pro-1114-20.mp4",
+   "start": 0.0,
+   "dur": 2.53
   },
   {
    "clip": "R1Pro-1114-3.mp4",
    "start": 11.0,
-   "dur": 2.6
+   "dur": 2.59
   },
   {
-   "clip": "R1Pro-1114-30.mp4",
+   "clip": "R1Pro-1114-14.mp4",
    "start": 2.0,
-   "dur": 1.5
+   "dur": 1.48
   },
   {
-   "clip": "R1Pro-1114-28.mp4",
-   "start": 0.0,
-   "dur": 1.45
+   "clip": "R1Pro-1114-13.mp4",
+   "start": 1.0,
+   "dur": 1.47
   },
   {
-   "clip": "R1Pro-1114-29.mp4",
-   "start": 8.0,
-   "dur": 2.25
+   "clip": "R1Pro-1114-12.mp4",
+   "start": 11.5,
+   "dur": 2.27
   },
   {
-   "clip": "R1Pro-1114-28.mp4",
-   "start": 11.0,
+   "clip": "R1Pro-1114-11.mp4",
+   "start": 7.0,
    "dur": 3.8,
    "offer": true
   },
   {
-   "clip": "R1Pro-1114-30.mp4",
-   "start": 10.5,
+   "clip": "R1Pro-1114-22.mp4",
+   "start": 1.0,
    "dur": 3.5,
    "offer": true
   }

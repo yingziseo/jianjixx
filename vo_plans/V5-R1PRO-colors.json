@@ -15,37 +15,32 @@
   {
    "clip": "R1Pro-1114-33.mp4",
    "start": 2.0,
-   "dur": 2.3
+   "dur": 2.26
   },
   {
    "clip": "R1Pro-1114-37.mp4",
    "start": 11.0,
-   "dur": 1.0
-  },
-  {
-   "clip": "R1Pro-1114-29.mp4",
-   "start": 9.0,
-   "dur": 1.0
+   "dur": 0.9
   },
   {
    "clip": "R1Pro-1114-36.mp4",
    "start": 3.0,
-   "dur": 1.1
+   "dur": 1.2
   },
   {
    "clip": "R1Pro-1119-4.mp4",
    "start": 5.0,
-   "dur": 3.7
+   "dur": 3.74
   },
   {
    "clip": "R1pro-1031-6.mp4",
    "start": 4.0,
-   "dur": 1.9
+   "dur": 1.89
   },
   {
    "clip": "R1Pro-1114-16.mp4",
    "start": 12.0,
-   "dur": 3.8,
+   "dur": 3.5,
    "offer": true
   },
   {
