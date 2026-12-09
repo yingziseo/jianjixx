@@ -7,9 +7,10 @@
   "delay": 0.4
  },
  "music": {
-  "file": "Mixkit_Daredevil.mp3",
-  "start": 15.51,
-  "duck": 0.22
+  "file": "Mixkit_125_Rock.mp3",
+  "start": 32.0,
+  "level": 0.3,
+  "duck": 0.12
  },
  "segments": [
   {

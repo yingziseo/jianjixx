@@ -11,16 +11,19 @@ ap.add_argument("--work", default="work_vo"); ap.add_argument("--preview", actio
 A = ap.parse_args()
 P = json.load(open(A.plan)); NAME, MODEL = P["name"], P["model"]
 K = 0.5 if A.preview else 1.0
-W, H, FPS = int(1080 * K), int(1920 * K), 30
+W, H, FPS = int(1080 * K), int(1920 * K), (30 if A.preview else 60)   # 正式版 1080p60
 WORK = os.path.join(A.work, NAME); os.makedirs(WORK, exist_ok=True); os.makedirs(A.out, exist_ok=True)
 FONT = os.path.join(ROOT, "assets/fonts/Inter-Variable.ttf")
-ENC = ["-c:v", "libx264", "-preset", "ultrafast" if A.preview else "medium", "-crf", "18", "-pix_fmt", "yuv420p",
+ENC = ["-c:v", "libx264", "-preset", "ultrafast" if A.preview else "slow", "-crf", "16", "-pix_fmt", "yuv420p",
        "-r", str(FPS), "-video_track_timescale", "15360"]
 # 后段外拍镜头：轻度冷调，向前段棚拍的暗调靠拢
 GRADE = ("eq=contrast=1.08:brightness=-0.03:saturation=0.85,"
          "curves=all='0/0.02 0.25/0.21 0.5/0.49 0.78/0.80 1/0.96',vignette=angle=PI/5")
 
 def run(cmd): subprocess.run(cmd, check=True)
+def spec(f):   # 打印素材的分辨率和帧率，方便确认是不是高清原片
+    e = subprocess.run(["ffmpeg", "-hide_banner", "-i", f], capture_output=True, text=True).stderr
+    return next((l.split("Video:")[1].strip()[:140] for l in e.splitlines() if "Video:" in l), "?")
 def font(sz, weight):
     f = ImageFont.truetype(FONT, int(sz * K)); f.set_variation_by_name(weight); return f
 def spaced(d, x, y, text, f, track, fill):
@@ -34,9 +37,14 @@ TOTAL = CUT + sum(durs)
 # ---------- 1. 前段原片：低分辨率放大到 1080x1920（lanczos + 轻降噪 + 轻锐化），不加任何字 ----------
 segs = []
 o = os.path.join(WORK, "intro.mp4")
+LOWRES = False
+if CUT > 0:
+    _sp = spec(A.intro); print("原片规格", _sp)
+    import re; _m = re.search(r"(\d{3,4})x(\d{3,4})", _sp); LOWRES = bool(_m) and int(_m.group(1)) < 1000   # 低清原片才降噪锐化
 if CUT > 0: segs.append(o); run(["ffmpeg", "-v", "error", "-y", "-t", f"{CUT:.3f}", "-i", A.intro, "-an", "-vf",
-     f"fps={FPS},hqdn3d=1.5:1.5:3:3,scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{H},"
-     f"unsharp=5:5:0.6,format=yuv420p", *ENC, "-t", f"{CUT:.3f}", o])
+     (f"fps={FPS},hqdn3d=1.5:1.5:3:3,scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{H},"
+      f"unsharp=5:5:0.6,format=yuv420p" if LOWRES else
+      f"scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{H},fps={FPS},format=yuv420p"), *ENC, "-t", f"{CUT:.3f}", o])
 
 # ---------- 2. 后段镜头 ----------
 for i, s in enumerate(P["segments"]):
@@ -44,6 +52,7 @@ for i, s in enumerate(P["segments"]):
     run(["ffmpeg", "-v", "error", "-y", "-ss", str(s["start"]), "-t", f"{s['dur']:.3f}", "-i", src, "-an", "-vf",
          f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps={FPS},{GRADE},format=yuv420p",
          *ENC, "-t", f"{s['dur']:.3f}", o])
+    print(f"   素材规格 {spec(src)}")
     print(f"镜头 {i + 1}/{len(P['segments'])} {s['clip']} @{s['start']} +{s['dur']}s")
 lst = os.path.join(WORK, "list.txt"); open(lst, "w").write("".join(f"file '{os.path.abspath(x)}'\n" for x in segs))
 body = os.path.join(WORK, "body.mp4")
@@ -96,8 +105,10 @@ def offer_png(o):
     for y in range(H): g.putpixel((0, y), int(205 * max(0, 1 - y / (1050 * K)) ** 1.3))
     dark = Image.new("RGBA", (W, H), (0, 0, 0, 255)); dark.putalpha(g.resize((W, H))); im.alpha_composite(dark)
     txt = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(txt)
-    spaced(d, W / 2, 330 * K, "LIMITED TIME", font(40, b"SemiBold"), 16 * K, (255, 255, 255, 240))
-    d.rectangle([W / 2 - 50 * K, 362 * K, W / 2 + 50 * K, 365 * K], fill=(255, 255, 255, 220))
+    lg = Image.open(os.path.join(ROOT, "assets/logo/CYRIL_Logo_white.png")).convert("RGBA")   # 白色 logo，透明底
+    lw = int(250 * K); lg = lg.resize((lw, int(lg.height * lw / lg.width)), Image.LANCZOS)
+    lg.putalpha(lg.getchannel("A").point(lambda a: int(a * 0.92)))
+    txt.alpha_composite(lg, (int((W - lw) / 2), int(365 * K) - lg.height))
     spaced(d, W / 2, 590 * K, o["title"], font(210, b"Black"), -8 * K, (255, 255, 255, 255))
     spaced(d, W / 2, 680 * K, o["sub"], font(46, b"Bold"), 8 * K, (255, 214, 0, 255))
     spaced(d, W / 2, 760 * K, o["url"], font(34, b"Medium"), 10 * K, (255, 255, 255, 230))
@@ -118,10 +129,11 @@ fc.append(f"[v{len(overlays)}]format=yuv420p[v]")
 vid = os.path.join(WORK, "video.mp4")
 run(["ffmpeg", "-v", "error", "-y", *ins, "-filter_complex", ";".join(fc), "-map", "[v]", *ENC, "-t", f"{TOTAL:.3f}", vid])
 
-# ---------- 5. 声音：配乐全程，配音进来前 0.4 秒压低；配音响度拉齐 ----------
-M = P["music"]; MUSIC = os.path.join(ROOT, "assets/music", M["file"]); dk = M["duck"]
-ramp = f"if(lt(t,{T0 - 0.4:.3f}),1,if(lt(t,{T0:.3f}),1-(1-{dk})*(t-{T0 - 0.4:.3f})/0.4,{dk}))"
-fca = (f"[1:a]aresample=48000,volume=-4dB,volume='{ramp}':eval=frame,afade=out:st={TOTAL - 1.2:.3f}:d=1.2[m];"
+# ---------- 5. 声音：配乐全程且很淡，配音进来前 0.4 秒再压低；配音响度拉齐 ----------
+# 配乐先统一到 -14 LUFS；level=配音前（含前段原片）的音量倍数，duck=配音下的音量倍数；都要淡，别抢配音
+M = P["music"]; MUSIC = os.path.join(ROOT, "assets/music", M["file"]); dk = M["duck"]; lv = M.get("level", 1.0)
+ramp = f"if(lt(t,{T0 - 0.4:.3f}),{lv},if(lt(t,{T0:.3f}),{lv}-({lv}-{dk})*(t-{T0 - 0.4:.3f})/0.4,{dk}))"
+fca = (f"[1:a]aresample=48000,loudnorm=I=-14:TP=-2,volume='{ramp}':eval=frame,afade=out:st={TOTAL - 1.2:.3f}:d=1.2[m];"
        f"[2:a]aresample=48000,loudnorm=I=-15:TP=-1.5:LRA=7,adelay={int(T0 * 1000)}|{int(T0 * 1000)},apad[vo];"
        f"[m][vo]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.89:level=false[a]")
 out = os.path.join(A.out, f"{NAME}{'_preview' if A.preview else ''}.mp4")
